@@ -2,7 +2,7 @@
 // Only this site's own files are cached. Google sign-in, Sheets data and fonts are
 // never touched here, so ledger data always comes live from Google and is never
 // stored by the service worker.
-const CACHE = "elite-ledger-v65";
+const CACHE = "elite-ledger-v66";
 const SHELL = ["./", "./index.html", "./app.js", "./theme.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/icon-32.png"];
@@ -70,14 +70,17 @@ self.addEventListener("push", e => {
         if(d && d.ok && d.count){ title = d.title; body = d.body; }
       }
     }catch(err){}
-    await self.registration.showNotification(title, { body, icon: "./icons/icon-192.png", badge: "./icons/icon-32.png", tag: "cheques-today", renotify: true, data: { url: "./#cheques" } });
+    await self.registration.showNotification(title, { body, icon: "./icons/icon-192.png", badge: "./icons/icon-32.png", tag: "cheques-today", renotify: true, data: { url: "./?open=today#cheques" } });
   })());
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./?open=today#cheques";
   e.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for(const c of list){ if("focus" in c){ await c.focus(); if("navigate" in c) try{ await c.navigate("./#cheques"); }catch(x){} return; } }
-    if(self.clients.openWindow) await self.clients.openWindow("./#cheques");
+    for(const c of list){
+      if("focus" in c){ await c.focus(); try{ c.postMessage({ type: "open-today" }); }catch(x){} return; }   // app already open: it shows the popup itself
+    }
+    if(self.clients.openWindow) await self.clients.openWindow(url);   // app closed: open it; the page reads ?open=today
   })());
 });
