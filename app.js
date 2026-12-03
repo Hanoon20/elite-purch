@@ -2499,8 +2499,12 @@ const isStandalone = () => matchMedia("(display-mode: standalone)").matches || n
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const BANNER_KEY = "ledger_install_banner_dismissed";
  
+const isAndroid = /android/i.test(navigator.userAgent);
+// Browsers that never send the install prompt (Mi Browser on Redmi, Opera, Samsung, in-app browsers...)
+const isChromeLike = /Chrome\//.test(navigator.userAgent) && !/MiuiBrowser|XiaoMi|OPR\/|Opera|SamsungBrowser|UCBrowser|Vivaldi|EdgA|DuckDuckGo|FB_IAB|FBAN|Instagram|; wv\)/i.test(navigator.userAgent);
+
 function showInstallOptions(){
-  const can = !isStandalone() && (installPrompt || isIOS);
+  const can = !isStandalone() && (installPrompt || isIOS || isAndroid);
   $("installMenuBtn").hidden = !can;
   $("installLockBtn").hidden = !can;
   let dismissed = false;
@@ -2509,8 +2513,22 @@ function showInstallOptions(){
 }
  
 async function installApp(){
-  if(isIOS && !installPrompt){ $("iosDialog").showModal(); return; }
-  if(!installPrompt) return;
+  if(!installPrompt){
+    if(isIOS){ $("iosDialog").showModal(); return; }
+    // Android without the one-tap prompt: show the steps that fit this browser
+    const steps = isChromeLike ? [
+      "Tap the <b>⋮</b> menu at the top right of Chrome",
+      "Tap <b>Install app</b> (or <b>Add to Home screen</b>), then tap <b>Install</b>",
+      "If you do not see it, refresh this page once and wait 5 seconds, then try again. It may also be installed already: look for <b>Elite Ledger</b> in your app drawer"
+    ] : [
+      "This browser cannot install apps in one tap. Open this page in <b>Chrome</b> (copy the address, paste it in Chrome)",
+      "In Chrome tap the <b>⋮</b> menu, then <b>Install app</b> (or <b>Add to Home screen</b>)",
+      "Quick option in this browser: open its menu and choose <b>Add to Home screen</b> (it works as a shortcut)"
+    ];
+    $("andSteps").innerHTML = steps.map(s => "<li>" + s + "</li>").join("");
+    $("andDialog").showModal();
+    return;
+  }
   installPrompt.prompt();
   const { outcome } = await installPrompt.userChoice;
   installPrompt = null;
@@ -2550,6 +2568,8 @@ $("admAddForm").addEventListener("submit", async e => {
 });
 ["installMenuBtn", "installLockBtn", "installBannerBtn"].forEach(id => $(id).addEventListener("click", () => { toggleMenu(false); installApp(); }));
 $("installBannerClose").addEventListener("click", dismissBanner);
+$("andClose").addEventListener("click", () => $("andDialog").close());
+$("andDialog").addEventListener("click", e => { if(e.target === $("andDialog")) $("andDialog").close(); });
 $("iosClose").addEventListener("click", () => $("iosDialog").close());
 $("iosDialog").addEventListener("click", e => { if(e.target === $("iosDialog")) $("iosDialog").close(); });
 showInstallOptions();
