@@ -971,6 +971,8 @@ $("sbBack").addEventListener("click", () => { location.hash = "dashboard"; });
 // Nothing is logged or shown while LOG_URL is empty.
 // ---------------------------------------------------------------------------
 const lgView = $("logView");
+const admView = $("adminView");
+const admState = { rows: null, loading: false, error: "" };   // Admin page: who gets the morning alerts
 let logEditor = store.get(LOG_FLAG_KEY) === "1" ? true : store.get(LOG_FLAG_KEY) === "0" ? false : null;   // null = not known yet
 let LOG_ROWS = null, lgLoading = false, lgError = "", lgTab = "recent", lgQuery = "";
 const LK_TZ = "Asia/Colombo";
@@ -1035,7 +1037,16 @@ async function deviceInfo(){
   };
 }
  
-function applyLogAccess(){ $("logMenuBtn").hidden = logEditor !== true; }
+function applyLogAccess(){
+  $("adminMenuBtn").hidden = logEditor !== true;
+  adminDock(logEditor === true);
+}
+// The alerts switch and test buttons live on the Admin page for the admin, and in the account menu for everyone else.
+function adminDock(on){
+  const slot = $("admAlertsSlot"), b = $("alertsMenuBtn"), t = $("alertsTestBtn"); if(!slot || !b || !t) return;
+  if(on && b.parentNode !== slot) slot.prepend(b, t);
+  else if(!on && b.parentNode === slot) $("installMenuBtn").before(b, t);
+}
 function setLogAccess(r){
   if(r && r.ok){
     logEditor = !!r.isEditor;
@@ -1043,6 +1054,7 @@ function setLogAccess(r){
   }
   applyLogAccess();
   if(!lgView.hidden) renderLogView();
+  if(!admView.hidden) renderAdminView();
 }
 // Time on the app: one ping every 30 s while the tab is visible and the person has touched the screen in the last 3 minutes.
 let logSid = "", logStart = 0, logActiveMin = 0, logPingTimer = 0;
@@ -1051,6 +1063,7 @@ async function logSignIn(){
   logSid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   logStart = Date.now(); logActiveMin = 0;
   setLogAccess(await logCall({ action: "visit", device: await deviceInfo(), sid: logSid }));
+  pushIsAllowed((currentUserEmail || "").trim().toLowerCase()).catch(() => {});   // so the alerts switch is ready when the menu opens
   clearInterval(logPingTimer);
   logPingTimer = setInterval(logPing, 30000);
 }
@@ -1145,8 +1158,10 @@ function renderLogView(){
   out.innerHTML = note + `<section class="card" aria-label="${lgTab === "people" ? "People" : "Sign-ins"}">${body || `<div class="empty">${empty}</div>`}</section>`;
 }
  
-$("logMenuBtn").addEventListener("click", () => { toggleMenu(false); location.hash = "log"; });
-$("lgBack").addEventListener("click", () => { location.hash = "dashboard"; });
+$("adminMenuBtn").addEventListener("click", () => { toggleMenu(false); location.hash = "admin"; });
+$("admBack").addEventListener("click", () => { location.hash = "dashboard"; });
+$("admLogBtn").addEventListener("click", () => { location.hash = "log"; });
+$("lgBack").addEventListener("click", () => { location.hash = "admin"; });
 $("lgRefresh").addEventListener("click", () => { if(logEditor === true) loadLog(); });
 $("lgSearch").addEventListener("input", e => { lgQuery = e.target.value; renderLogView(); });
 $("lgSeg").addEventListener("click", e => {
@@ -1160,6 +1175,7 @@ applyLogAccess();
 function route(){
   const hash = location.hash;
   if(typeof cqCloseModal === "function") cqCloseModal();
+  if(hash === "#admin" && logEditor === false){ location.replace("#dashboard"); return; }   // only the admin sees this page
   if(hash === "#cheques" && !isOwner()){
     if(currentUserEmail){ location.replace("#dashboard"); return; }   // other account: never show
   }
@@ -1167,20 +1183,22 @@ function route(){
   const mid = chq ? "cheque" : "purchase", menuChanged = lastMenu && lastMenu !== mid;
   if(chq && (menuChanged || !cqSeen)){ cqPlay = true; cqSeen = true; }
   chqView.hidden = !chq; document.body.classList.toggle("on-cheque", chq);
-  dashView.hidden = chq || hash === "#suppliers" || hash === "#sheets" || hash === "#log" || hash === "#cheques";
+  dashView.hidden = chq || hash === "#suppliers" || hash === "#sheets" || hash === "#log" || hash === "#admin" || hash === "#cheques";
   svView.hidden = hash !== "#suppliers";
   sbView.hidden = hash !== "#sheets";
   lgView.hidden = hash !== "#log";
+  admView.hidden = hash !== "#admin";
   // the sticky sheet tabs sit right under the header, whatever its height
   const hd = document.querySelector("header");
   if(hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
   if(hash === "#suppliers") renderSupplierView();
   if(hash === "#sheets") renderSheetsView();
   if(hash === "#log") renderLogView();
+  if(hash === "#admin") openAdmin();
   if(chq){ renderCheques(); loadCheques(false); if(CHQ && pendingToday) setTimeout(cqOpenToday, 350); }
   applyMenus();
   if(menuChanged){
-    const el = chq ? chqView : [dashView, svView, sbView, lgView].find(x => x && !x.hidden);
+    const el = chq ? chqView : [dashView, svView, sbView, lgView, admView].find(x => x && !x.hidden);
     if(el){ el.classList.remove("pg-r", "pg-l"); void el.offsetWidth; el.classList.add(chq ? "pg-r" : "pg-l"); setTimeout(() => el.classList.remove("pg-r", "pg-l"), 500); }
   }
   lastMenu = mid;
@@ -1196,7 +1214,7 @@ const CHQ_ALLOWED = [];
 const CHQ_SKIP = ["chq rgstr", "date summary"];
 const isOwner = () => !CHQ_ALLOWED.length || CHQ_ALLOWED.includes((currentUserEmail || "").trim().toLowerCase());
 const MENUS = [
-  { id: "purchase", label: "Purchase", home: "#dashboard", hashes: ["", "#dashboard", "#suppliers", "#sheets", "#log"], show: () => true,
+  { id: "purchase", label: "Purchase", home: "#dashboard", hashes: ["", "#dashboard", "#suppliers", "#sheets", "#log", "#admin"], show: () => true,
     svg: `<svg class="nav-ic" viewBox="0 0 48 48" aria-hidden="true"><defs>
 <linearGradient id="pbT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE29A"/><stop offset="1" stop-color="#F5B33B"/></linearGradient>
 <linearGradient id="pbL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6A93A"/><stop offset="1" stop-color="#E07F1B"/></linearGradient>
@@ -2321,6 +2339,17 @@ async function pushSub(){ try{ const r = await navigator.serviceWorker.ready; re
 const PUSH_WHEN = "Sun to Thu, about 7:40 am";   // keep in step with PR_PLAN / PR_HOUR in the Apps Script push file
 const pushNeedsInstall = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !(window.matchMedia && matchMedia("(display-mode: standalone)").matches);
 let pushBusy = false;
+// Who may switch alerts on is decided by the server (the admin edits the list on the Admin page). PUSH_EMAILS is only the fallback
+// while the server has not answered, or has not been updated yet.
+let pushAllowed = null, pushAllowedFor = "";
+async function pushIsAllowed(me){
+  if(pushAllowedFor !== me){ pushAllowedFor = me; pushAllowed = null; }
+  if(pushAllowed === null && LOG_URL && accessToken && me){
+    const r = await logCall({ action: "push_me" });
+    if(r && r.ok && typeof r.allowed === "boolean") pushAllowed = r.allowed;
+  }
+  return pushAllowed === null ? PUSH_EMAILS.includes(me) : pushAllowed;
+}
 // state: off | on | busy | blocked | nosupport. One place paints the switch row, so every state looks and reads the same way.
 function pushPaint(state, hint){
   const b = $("alertsMenuBtn");
@@ -2334,7 +2363,7 @@ function pushPaint(state, hint){
 async function pushRefreshUi(){
   const b = $("alertsMenuBtn"), t = $("alertsTestBtn"); if(!b || !t || pushBusy) return;
   const me = (currentUserEmail || "").trim().toLowerCase();
-  const mine = !!me && PUSH_EMAILS.includes(me);
+  const mine = !!me && (me === PUSH_EMAIL || await pushIsAllowed(me));
   b.hidden = !mine; if(!mine){ t.hidden = true; return; }
   if(!pushOk()){
     pushPaint("nosupport", pushNeedsInstall() ? "Add this app to your Home Screen to get alerts" : "This browser cannot show phone alerts");
@@ -2375,14 +2404,49 @@ async function pushToggle(){
     if(switchedOn){ const b = $("alertsMenuBtn"); b.classList.add("ring"); setTimeout(() => b.classList.remove("ring"), 900); }
   }
 }
-async function pushTest(){
-  const t = $("alertsTestBtn"), lbl = t.querySelector(".mi-tx");
+async function pushTest(all){   // all = true: test every device on the list (admin only); otherwise the admin's own devices
+  const t = $(all ? "alertsTestAllBtn" : "alertsTestBtn"), lbl = t.querySelector(".mi-tx"), idle = lbl.textContent;
   if(t.classList.contains("is-busy")) return;
   t.classList.add("is-busy"); lbl.textContent = "Sending...";
   try{
-    const res = await logCall({ action: "push_test" });
-    toast(res && res.ok ? (res.sent ? "Test alert sent. It should arrive in a few seconds." : "Server could not reach this phone (codes " + ((res.codes || []).join(", ") || "none") + ")") : "Test failed", res && res.ok && res.sent ? undefined : "error");
-  } finally { t.classList.remove("is-busy"); lbl.textContent = "Send test alert"; }
+    const res = await logCall(all ? { action: "admin_test", scope: "all" } : { action: "push_test" });
+    const ok = !!(res && res.ok && res.sent), codes = ((res && res.codes) || []).join(", ") || "none";
+    toast(!res || !res.ok ? "Test failed" : ok ? (all ? "Test alert sent to " + res.sent + (res.sent === 1 ? " device." : " devices.") : "Test alert sent. It should arrive in a few seconds.") : "Server could not reach any device (codes " + codes + ")", ok ? undefined : "error");
+  } finally { t.classList.remove("is-busy"); lbl.textContent = idle; }
+}
+
+// ---- Admin page: who gets the morning alerts (the list itself lives in the Apps Script, see Admin.gs) ----
+function openAdmin(){
+  admState.error = "";
+  if(logEditor === true && accessToken) loadAdmin(); else renderAdminView();
+  pushRefreshUi().catch(() => {});
+}
+async function loadAdmin(){
+  if(admState.loading) return;
+  admState.loading = true; renderAdminView();
+  const r = await logCall({ action: "admin_get" });
+  admState.loading = false;
+  if(!r) admState.error = "Couldn't reach the server. Check your internet, then open this page again.";
+  else if(!r.ok) admState.error = /bad_action|adm_handle/.test(r.error || "") ? "The server is not updated yet. Add Admin.gs to the Apps Script and deploy a new version."
+    : r.error === "forbidden" ? "Only the admin can use this page." : "Server error: " + (r.error || "unknown");
+  else admState.rows = r.recipients || [];
+  renderAdminView();
+}
+const ADM_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function renderAdminView(){
+  const box = $("admRecipients"); if(!box) return;
+  if(logEditor === false){ location.replace("#dashboard"); return; }
+  if(!admState.rows){
+    if(admState.error){ box.innerHTML = `<div class="empty">${esc(admState.error)}</div>`; return; }
+    if(logEditor === true && accessToken && !admState.loading) loadAdmin();
+    box.innerHTML = `<div class="empty">Loading...</div>`; return;
+  }
+  box.innerHTML = admState.rows.map(r => {
+    const n = r.devices || 0;
+    return `<div class="adm-row"><span class="adm-ava" aria-hidden="true">${esc((r.email[0] || "?").toUpperCase())}</span>` +
+      `<div class="adm-who"><div class="adm-email">${esc(r.email)}</div><div class="adm-dev${n ? " ok" : ""}">${n ? n + (n === 1 ? " device on" : " devices on") : "No device yet"}</div></div>` +
+      (r.email === PUSH_EMAIL ? `<span class="adm-tag">Admin</span>` : `<button class="adm-x" type="button" data-rm="${esc(r.email)}" aria-label="Remove ${esc(r.email)}">${ADM_X}</button>`) + `</div>`;
+  }).join("");
 }
 
 const avatar = $("avatar"), menu = $("accountMenu");
@@ -2463,6 +2527,27 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instal
 window.addEventListener("appinstalled", () => { installPrompt = null; showInstallOptions(); toast("Elite Ledger installed ✓", "success"); });
 $("alertsMenuBtn").addEventListener("click", () => pushToggle());
 $("alertsTestBtn").addEventListener("click", () => pushTest());
+$("alertsTestAllBtn").addEventListener("click", () => pushTest(true));
+$("admRecipients").addEventListener("click", async e => {
+  const x = e.target.closest("[data-rm]"); if(!x || x.disabled) return;
+  const em = x.dataset.rm;
+  if(!confirm("Remove " + em + "? Their devices will stop getting alerts.")) return;
+  x.disabled = true;
+  const r = await logCall({ action: "admin_remove", email: em });
+  if(r && r.ok){ admState.rows = r.recipients || []; toast("Removed. Their devices will not get alerts any more."); }
+  else toast("Could not remove. Try again.", "error");
+  renderAdminView();
+});
+$("admAddForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const inp = $("admEmail"), btn = $("admAddBtn"), em = inp.value.trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ toast("Type a full email address", "error"); return; }
+  btn.disabled = true; btn.textContent = "Adding...";
+  const r = await logCall({ action: "admin_add", email: em });
+  btn.disabled = false; btn.textContent = "Add";
+  if(r && r.ok){ admState.rows = r.recipients || []; inp.value = ""; renderAdminView(); toast("Added. They sign in and switch alerts on."); }
+  else toast(r && r.error === "bad_email" ? "That email does not look right" : r && r.error === "too_many" ? "The list is full (20 logins)" : "Could not add. Try again.", "error");
+});
 ["installMenuBtn", "installLockBtn", "installBannerBtn"].forEach(id => $(id).addEventListener("click", () => { toggleMenu(false); installApp(); }));
 $("installBannerClose").addEventListener("click", dismissBanner);
 $("iosClose").addEventListener("click", () => $("iosDialog").close());

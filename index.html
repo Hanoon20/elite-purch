@@ -234,6 +234,40 @@
     .alert-row .mi-knob,.alert-row .mi-switch{transition:none;}
     .alert-row.is-busy .mi-knob,.alert-row.ring .mi-ic svg{animation:none;}
   }
+  /* ---------- Admin page (alerts, who gets them, system log). The alert rows are moved in here for the admin, so they follow the page theme ---------- */
+  #adminView .sec-head{margin-top:14px;}
+  .adm-card{margin-top:14px;padding:16px;}
+  .adm-h{display:block;font-family:var(--display);font-size:14.5px;font-weight:700;}
+  .adm-p{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;}
+  .adm-slot{margin-top:10px;}
+  .adm-slot .menu-item{color:var(--text);padding-left:6px;padding-right:6px;}
+  .adm-slot .menu-item:hover{background:var(--pill-bg);}
+  .adm-slot .mi-ic{background:var(--pill-bg);color:var(--text-2);}
+  .adm-slot .mi-switch{background:var(--border-strong);}
+  .adm-slot .alert-test{color:var(--brand);margin-left:50px;width:calc(100% - 50px);}
+  html[data-theme="light"] .alert-row[aria-checked="true"] .mi-sub{color:#8A6A12;}
+  .adm-list{margin-top:8px;}
+  .adm-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border);}
+  .adm-row:first-child{border-top:0;}
+  .adm-ava{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:700;font-size:13px;background:rgba(226,180,58,.16);color:var(--brand);}
+  .adm-who{flex:1;min-width:0;}
+  .adm-email{font-size:13.5px;font-weight:600;overflow-wrap:anywhere;line-height:1.3;}
+  .adm-dev{font-size:12px;color:var(--muted);margin-top:2px;}
+  .adm-dev.ok{color:var(--ok-text);}
+  .adm-tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(226,180,58,.16);color:var(--brand);}
+  .adm-x{width:40px;height:40px;border-radius:12px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;flex-shrink:0;}
+  .adm-x:hover{background:rgba(242,112,122,.13);color:var(--rose);}
+  .adm-x:disabled{opacity:.4;cursor:default;}
+  .adm-x svg{width:18px;height:18px;}
+  .adm-add{display:flex;gap:8px;margin-top:6px;padding-top:14px;border-top:1px solid var(--border);}
+  .adm-add input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--border-strong);background:var(--track-bg);color:var(--text);font:inherit;font-size:14px;}
+  .adm-add input:focus{outline:2px solid var(--brand);outline-offset:0;}
+  .adm-add .btn{height:44px;padding:0 20px;}
+  .adm-link{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:12px;}
+  .adm-link:focus-visible{outline:2px solid var(--brand);outline-offset:4px;}
+  .adm-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(226,180,58,.16);color:var(--brand);flex-shrink:0;}
+  .adm-ic svg{width:19px;height:19px;}
+  .adm-lt{flex:1;min-width:0;}
 
   main{max-width:1080px;margin:0 auto;padding:18px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));}
 
@@ -1463,15 +1497,15 @@
           </button>
           <button class="menu-item alert-test" id="alertsTestBtn" type="button" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
-            <span class="mi-tx">Send test alert</span>
+            <span class="mi-tx">Send test to my devices</span>
           </button>
           <button class="menu-item install-btn" id="installMenuBtn" type="button" hidden>
             <span class="mi-ic gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
             <span class="mi-tx">Install app</span>
           </button>
-          <button class="menu-item" id="logMenuBtn" type="button" hidden>
-            <span class="mi-ic gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3.5"/></svg></span>
-            <span class="mi-tx">System Log</span>
+          <button class="menu-item" id="adminMenuBtn" type="button" hidden>
+            <span class="mi-ic gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>
+            <span class="mi-tx">Admin</span>
             <svg class="mi-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
           </button>
           <div class="menu-sep"></div>
@@ -1627,11 +1661,50 @@
 
 <nav id="bottomNav" class="bottom-nav" aria-label="Main menu" hidden></nav>
 
+<main id="adminView" hidden>
+  <div class="sv-top">
+    <button id="admBack" class="btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      Dashboard
+    </button>
+  </div>
+  <div class="sec-head"><div><div class="sec-title">Admin</div><div class="sec-sub">Alerts, who gets them, and the system log. Only you can see this page.</div></div></div>
+
+  <section class="card adm-card" aria-label="Morning cheque alerts">
+    <div class="adm-h">Morning cheque alerts</div>
+    <div class="adm-p">Switch alerts on for this phone, and send a test to check that they arrive.</div>
+    <div class="adm-slot" id="admAlertsSlot">
+      <button class="menu-item alert-test" id="alertsTestAllBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 5 18.5V20M11 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19 8v6M22 11h-6"/></svg>
+        <span class="mi-tx">Send test to everyone</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="card adm-card" aria-label="Who gets alerts">
+    <div class="adm-h">Who gets alerts</div>
+    <div class="adm-p">These logins can switch alerts on. Each person opens the app, signs in with their own email and turns alerts on. Their devices show here.</div>
+    <div id="admRecipients" class="adm-list" aria-live="polite"></div>
+    <form id="admAddForm" class="adm-add" autocomplete="off" novalidate>
+      <input id="admEmail" type="email" inputmode="email" placeholder="name@gmail.com" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Email to add">
+      <button id="admAddBtn" class="btn btn-primary" type="submit">Add</button>
+    </form>
+  </section>
+
+  <section class="card adm-card" aria-label="System Log">
+    <button id="admLogBtn" class="adm-link" type="button">
+      <span class="adm-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3.5"/></svg></span>
+      <span class="adm-lt"><span class="adm-h">System Log</span><span class="adm-p">Who signed in, on which device, and for how long</span></span>
+      <svg class="mi-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </section>
+</main>
+
 <main id="logView" hidden>
   <div class="sv-top">
     <button id="lgBack" class="btn" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-      Dashboard
+      Admin
     </button>
   </div>
   <div class="sec-head"><div><div class="sec-title">System Log</div><div class="sec-sub">Who signed in with Google, when, and on which device</div></div></div>
