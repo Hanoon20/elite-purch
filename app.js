@@ -2309,20 +2309,24 @@ $("billDate").max = `${LEDGER_YEAR}-12-31`;
 $("signOutBtn").addEventListener("click", e => { e.stopPropagation(); signOut(); });
  
 
-// ---- Morning cheque alerts (phone notification, only for PUSH_EMAIL) ----
+// ---- Morning cheque alerts (phone notification) ----
+// PUSH_EMAIL = the only login that sees "Send test alert". PUSH_EMAILS = every login that can switch alerts on.
+// Keep PUSH_EMAILS identical to the list in the Apps Script push file (the server refuses anyone not in its list).
 const PUSH_EMAIL = "hanoonelite@gmail.com";
+const PUSH_EMAILS = ["hanoonelite@gmail.com", "agarsujan@gmail.com", "hanoon.co@gmail.com"];
 const PUSH_PUBLIC_KEY = "BKZCN9Rbasaid6J6wosCooSAvZxRc5GmR6QJAIy6X_Gx1ayQTnry-UJfVG1ivvMYp30dDk2BqAEeHPH9TEbOq-g";
 const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const u8FromB64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSub(){ try{ const r = await navigator.serviceWorker.ready; return await r.pushManager.getSubscription(); }catch(e){ return null; } }
 async function pushRefreshUi(){
   const b = $("alertsMenuBtn"), t = $("alertsTestBtn"); if(!b || !t) return;
-  const mine = pushOk() && !!currentUserEmail && currentUserEmail.toLowerCase() === PUSH_EMAIL;
+  const me = (currentUserEmail || "").trim().toLowerCase();
+  const mine = pushOk() && !!me && PUSH_EMAILS.includes(me);
   b.hidden = !mine; if(!mine){ t.hidden = true; return; }
   const on = !!(await pushSub()) && Notification.permission === "granted";
   const blocked = Notification.permission === "denied";
   b.querySelector(".mi-tx").textContent = blocked ? "Alerts blocked in browser settings" : on ? "Morning cheque alerts: ON" : "Morning cheque alerts";
-  b.setAttribute("aria-checked", String(on)); b.disabled = blocked; t.hidden = !on;
+  b.setAttribute("aria-checked", String(on)); b.disabled = blocked; t.hidden = !(on && me === PUSH_EMAIL);
 }
 async function pushToggle(){
   try{
