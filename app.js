@@ -2318,36 +2318,71 @@ const PUSH_PUBLIC_KEY = "BKZCN9Rbasaid6J6wosCooSAvZxRc5GmR6QJAIy6X_Gx1ayQTnry-UJ
 const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const u8FromB64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSub(){ try{ const r = await navigator.serviceWorker.ready; return await r.pushManager.getSubscription(); }catch(e){ return null; } }
+const PUSH_WHEN = "Sun to Thu, about 7:40 am";   // keep in step with PR_PLAN / PR_HOUR in the Apps Script push file
+const pushNeedsInstall = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !(window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+let pushBusy = false;
+// state: off | on | busy | blocked | nosupport. One place paints the switch row, so every state looks and reads the same way.
+function pushPaint(state, hint){
+  const b = $("alertsMenuBtn");
+  b.setAttribute("aria-checked", String(state === "on"));
+  b.setAttribute("aria-busy", String(state === "busy"));
+  b.disabled = state === "blocked" || state === "nosupport";
+  b.classList.toggle("is-busy", state === "busy");
+  b.classList.toggle("is-blocked", state === "blocked");
+  $("alertsHint").textContent = hint;
+}
 async function pushRefreshUi(){
-  const b = $("alertsMenuBtn"), t = $("alertsTestBtn"); if(!b || !t) return;
+  const b = $("alertsMenuBtn"), t = $("alertsTestBtn"); if(!b || !t || pushBusy) return;
   const me = (currentUserEmail || "").trim().toLowerCase();
-  const mine = pushOk() && !!me && PUSH_EMAILS.includes(me);
+  const mine = !!me && PUSH_EMAILS.includes(me);
   b.hidden = !mine; if(!mine){ t.hidden = true; return; }
-  const on = !!(await pushSub()) && Notification.permission === "granted";
+  if(!pushOk()){
+    pushPaint("nosupport", pushNeedsInstall() ? "Add this app to your Home Screen to get alerts" : "This browser cannot show phone alerts");
+    t.hidden = true; return;
+  }
   const blocked = Notification.permission === "denied";
-  b.querySelector(".mi-tx").textContent = blocked ? "Alerts blocked in browser settings" : on ? "Morning cheque alerts: ON" : "Morning cheque alerts";
-  b.setAttribute("aria-checked", String(on)); b.disabled = blocked; t.hidden = !(on && me === PUSH_EMAIL);
+  const on = !blocked && !!(await pushSub()) && Notification.permission === "granted";
+  if(pushBusy) return;
+  pushPaint(blocked ? "blocked" : on ? "on" : "off",
+    blocked ? "Blocked. Allow notifications for this app in your phone settings" : on ? "On. " + PUSH_WHEN : "Off. Tap to get the cheque total each morning");
+  t.hidden = !(on && me === PUSH_EMAIL);
 }
 async function pushToggle(){
+  if(pushBusy) return;
+  pushBusy = true;
+  let switchedOn = false;
   try{
     const sub = await pushSub();
     if(sub){
+      pushPaint("busy", "Turning off...");
       await logCall({ action: "push_off", endpoint: sub.endpoint }); await sub.unsubscribe();
       toast("Morning alerts are off"); return;
     }
+    pushPaint("busy", "Waiting for your permission...");
     const perm = await Notification.requestPermission();
     if(perm !== "granted"){ toast("Please allow notifications to get the morning alert", "error"); return; }
+    pushPaint("busy", "Turning on...");
     const reg = await navigator.serviceWorker.ready;
     const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8FromB64u(PUSH_PUBLIC_KEY) });
     const res = await logCall({ action: "push_sub", sub: s.toJSON() });
     if(!res || !res.ok){ await s.unsubscribe(); toast(res && res.error === "not_allowed" ? "Alerts are not enabled for this login" : "Could not switch alerts on. Try again.", "error"); return; }
+    switchedOn = true;
     toast("Morning alerts are on");
   }catch(e){ toast("This phone could not switch alerts on", "error"); }
-  finally{ pushRefreshUi(); }
+  finally{
+    pushBusy = false;
+    await pushRefreshUi();
+    if(switchedOn){ const b = $("alertsMenuBtn"); b.classList.add("ring"); setTimeout(() => b.classList.remove("ring"), 900); }
+  }
 }
 async function pushTest(){
-  const res = await logCall({ action: "push_test" });
-  toast(res && res.ok ? (res.sent ? "Test alert sent. It should arrive in a few seconds." : "Server could not reach this phone (codes " + ((res.codes || []).join(", ") || "none") + ")") : "Test failed", res && res.ok && res.sent ? undefined : "error");
+  const t = $("alertsTestBtn"), lbl = t.querySelector(".mi-tx");
+  if(t.classList.contains("is-busy")) return;
+  t.classList.add("is-busy"); lbl.textContent = "Sending...";
+  try{
+    const res = await logCall({ action: "push_test" });
+    toast(res && res.ok ? (res.sent ? "Test alert sent. It should arrive in a few seconds." : "Server could not reach this phone (codes " + ((res.codes || []).join(", ") || "none") + ")") : "Test failed", res && res.ok && res.sent ? undefined : "error");
+  } finally { t.classList.remove("is-busy"); lbl.textContent = "Send test alert"; }
 }
 
 const avatar = $("avatar"), menu = $("accountMenu");
@@ -2427,7 +2462,7 @@ function dismissBanner(){
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; showInstallOptions(); });
 window.addEventListener("appinstalled", () => { installPrompt = null; showInstallOptions(); toast("Elite Ledger installed ✓", "success"); });
 $("alertsMenuBtn").addEventListener("click", () => pushToggle());
-$("alertsTestBtn").addEventListener("click", () => { toggleMenu(false); pushTest(); });
+$("alertsTestBtn").addEventListener("click", () => pushTest());
 ["installMenuBtn", "installLockBtn", "installBannerBtn"].forEach(id => $(id).addEventListener("click", () => { toggleMenu(false); installApp(); }));
 $("installBannerClose").addEventListener("click", dismissBanner);
 $("iosClose").addEventListener("click", () => $("iosDialog").close());
