@@ -943,7 +943,6 @@ $("sbTabs").addEventListener("click", e => {
 });
 $("sbSort").addEventListener("change", e => { sbSort = e.target.value; renderSheetsView(); });
 $("sbSearch").addEventListener("input", e => { sbQuery = e.target.value; renderSheetsView(); });
-$("openSheetsBtn").addEventListener("click", () => { location.hash = "sheets"; });
 // Dashboard "This Month" card -> Sheets & Bills, on this month's sheet (search cleared, so every bill shows)
 function openThisMonthBills(){
   sbSheet = sbCurrentSheet();
@@ -963,7 +962,6 @@ $("kpiLast").addEventListener("click", openLastMonthBills);
 $("kpiLast").addEventListener("keydown", e => {
   if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openLastMonthBills(); }
 });
-$("sbBack").addEventListener("click", () => { location.hash = "dashboard"; });
  
 // ---------------------------------------------------------------------------
 // System Log: every Google sign-in is recorded by the Apps Script web app (system-log/Code.gs).
@@ -1172,6 +1170,12 @@ $("lgSeg").addEventListener("click", e => {
 });
 applyLogAccess();
  
+$("puSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.getAttribute("aria-selected") === "true") window.scrollTo(0, 0);
+  else location.hash = b.dataset.h;
+});
+
 function route(){
   const hash = location.hash;
   if(typeof cqCloseModal === "function") cqCloseModal();
@@ -1188,7 +1192,11 @@ function route(){
   sbView.hidden = hash !== "#sheets";
   lgView.hidden = hash !== "#log";
   admView.hidden = hash !== "#admin";
-  // the sticky sheet tabs sit right under the header, whatever its height
+  // Purchase top menu: Overview / Sheets / Suppliers
+  $("puHead").hidden = chq || hash === "#cheques" || hash === "#log" || hash === "#admin";
+  const puCur = hash === "#sheets" ? "sheets" : hash === "#suppliers" ? "suppliers" : "dashboard";
+  document.querySelectorAll("#puSeg button").forEach(x => x.setAttribute("aria-selected", String(x.dataset.h === puCur)));
+  // the sticky menu and sheet tabs sit right under the header, whatever its height
   const hd = document.querySelector("header");
   if(hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
   if(hash === "#suppliers") renderSupplierView();
@@ -1979,8 +1987,6 @@ document.querySelectorAll("[data-year]").forEach(e => { e.textContent = new Date
 }
 
 
-$("openSupBtn").addEventListener("click", () => { location.hash = "suppliers"; });
-$("svBack").addEventListener("click", () => { location.hash = "dashboard"; });
 window.addEventListener("hashchange", route);
  
 $("svChips").addEventListener("click", e => {
