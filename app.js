@@ -430,6 +430,9 @@ function render(){
   $("k-avg").textContent = n ? fmtCompact(total / n).replace("Rs. ", "Rs.") : "—";
   $("k-monthavg").textContent = monthN ? fmtCompact(month / monthN).replace("Rs. ", "Rs.") : "—";
   $("k-lastavg").textContent = lastN ? fmtCompact(last / lastN).replace("Rs. ", "Rs.") : "—";
+  // month names on the This Month / Last Month calendar badges
+  const m = new Date().getMonth();
+  [["k-monthname", m], ["k-lastname", (m + 11) % 12]].forEach(([id, k]) => { if($(id)) $(id).textContent = MONTH_SHEETS[k].slice(0, 3); });
   const sp = $("heroSpark");
   if(sp){
     const yr = sums.slice(1, 13), cur = now.getFullYear() === 2026 ? now.getMonth() : 11, W = 300, H = 80, P = 6;
@@ -1984,6 +1987,7 @@ chqView.addEventListener("click", e => { const b = e.target.closest && e.target.
 
 function renderCheques(){
   const body = $("cqBody");
+  $("chequeView").dataset.tab = chqTab;   // the background artwork shows on the Overview tab only
   document.querySelectorAll("#cqSeg button").forEach(x => x.setAttribute("aria-selected", String(x.dataset.t === chqTab)));
   $("cqRefresh").classList.toggle("spin", chqLoading);
   if(chqLoading && !CHQ){ body.innerHTML = '<div class="cq-skel"><i></i><i></i><i></i></div>'; return; }
