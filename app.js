@@ -871,9 +871,10 @@ function sbDefaultSheet(){
  
 function sbRenderTabs(){
   const box = $("sbTabs");
+  const q = sbQuery.trim().toLowerCase();
   box.innerHTML = SHEETS.map((s, k) => {
-    const n = BY_SHEET[k].length;
-    return `<button class="sb-tab${n ? "" : " empty"}" type="button" role="tab" data-k="${k}" aria-selected="${k === sbSheet}">` +
+    const n = q ? BY_SHEET[k].filter(b => sbMatch(b, q)).length : BY_SHEET[k].length;   // while searching: matches per sheet
+    return `<button class="sb-tab${n ? (q ? " hit" : "") : " empty"}" type="button" role="tab" data-k="${k}" aria-selected="${k === sbSheet}">` +
            `<span>${esc(SB_LABEL(k))}</span><small>${fmtInt(n)}</small></button>`;
   }).join("");
   const sel = box.querySelector('[aria-selected="true"]');
@@ -894,6 +895,74 @@ function sbSorted(rows){
   }
 }
  
+const sbMatch = (b, q) => b.s.toLowerCase().includes(q) || b.i.toLowerCase().includes(q);
+// highlight the searched text inside a supplier name / invoice number
+function sbMark(text, q){
+  const k = q ? text.toLowerCase().indexOf(q) : -1;
+  if(k < 0) return esc(text);
+  return esc(text.slice(0, k)) + `<mark class="sb-mark">${esc(text.slice(k, k + q.length))}</mark>` + esc(text.slice(k + q.length));
+}
+function sbSum(rows){
+  let total = 0, big = null, last = null;
+  const sups = new Map();
+  for(const b of rows){
+    total += b.a;
+    if(!big || b.a > big.a) big = b;
+    if(b.t !== null && (!last || b.t >= last.t)) last = b;
+    const s = sups.get(b.s) || { n: 0, a: 0 };
+    s.n++; s.a += b.a; sups.set(b.s, s);
+  }
+  return { total, big, last, top: [...sups].sort((x, y) => y[1].a - x[1].a) };
+}
+// one cell of the summary card; with `find` it becomes a button that searches that supplier
+function sbCell(label, value, sub, find){
+  const tag = find ? "button" : "div";
+  return `<${tag} class="sbs-cell"${find ? ` type="button" data-q="${esc(find)}" title="Show ${esc(find)}"` : ""}>` +
+         `<span>${label}</span><b class="num">${esc(value)}</b><small>${esc(sub)}</small></${tag}>`;
+}
+// summary card above the list: the whole sheet, or (while searching) only what was searched
+function sbSummary(rows, all, q){
+  const title = SB_TITLE(sbSheet), n = rows.length, s = sbSum(rows);
+  const amount = `<div class="sbs-total num">${fmtCompact(s.total)}</div><div class="sbs-full num">${fmtMoney(s.total)}</div>`;
+  if(!q){
+    if(!n) return "";
+    return `<section class="card sbs" aria-label="${esc(title)} summary">` +
+      `<div class="sbs-eyebrow">${esc(title)} · total purchases</div>` + amount +
+      `<div class="sbs-grid">` +
+      sbCell("Bills", fmtInt(n), `avg ${fmtCompact(s.total / n)}`) +
+      sbCell("Suppliers", fmtInt(s.top.length), `top: ${s.top[0][0]}`, s.top[0][0]) +
+      sbCell("Largest bill", fmtCompact(s.big.a), s.big.s, s.big.s) +
+      `</div></section>`;
+  }
+
+  const others = SHEETS.map((x, k) => [k, k === sbSheet ? 0 : BY_SHEET[k].filter(b => sbMatch(b, q)).length]).filter(x => x[1]);
+  const elsewhere = others.length ? `<div class="sbs-label">Also found in</div><div class="sbs-chips">` +
+    others.map(([k, c]) => `<button type="button" class="sbs-chip" data-sheet="${k}">${esc(SB_LABEL(k))}<b>${fmtInt(c)}</b></button>`).join("") + `</div>` : "";
+  const open = `<section class="card sbs search" aria-label="Search result summary"><div class="sbs-head">` +
+    `<span class="sbs-eyebrow">Search “${esc(sbQuery.trim())}” in ${esc(title)}</span>` +
+    `<button type="button" class="sbs-clear" data-clear>✕ Clear</button></div>`;
+  if(!n) return open + `<div class="sbs-name">No bills found in ${esc(title)}</div>` +
+    (elsewhere || `<div class="sbs-full">Try part of the supplier name or invoice number.</div>`) + `</section>`;
+
+  const one = s.top.length === 1;
+  const sheetTotal = sbSum(all).total;
+  const share = sheetTotal > 0 ? Math.min(100, Math.max(0, s.total / sheetTotal * 100)) : 0;
+  const cells = n === 1
+    ? sbCell("Invoice no.", rows[0].i || "—", "") +
+      sbCell("Bill date", rows[0].t === null ? "No date" : fmtDay(rows[0].t), "") +
+      sbCell("Sheet row", typeof rows[0].r === "number" ? String(rows[0].r + 1) : "—", "")
+    : sbCell("Average bill", fmtCompact(s.total / n), "per bill") +
+      sbCell("Largest", fmtCompact(s.big.a), s.big.t === null ? "No date" : fmtDay(s.big.t)) +
+      sbCell("Latest", s.last ? fmtCompact(s.last.a) : "—", s.last ? fmtDay(s.last.t) : "No date");
+  const chips = one ? "" : `<div class="sbs-label">Tap a supplier to see only theirs</div><div class="sbs-chips">` +
+    s.top.slice(0, 6).map(([name, v]) => `<button type="button" class="sbs-chip" data-q="${esc(name)}">${esc(name)}<b>${fmtCompact(v.a)}</b></button>`).join("") +
+    (s.top.length > 6 ? `<span class="sbs-full">+${fmtInt(s.top.length - 6)} more</span>` : "") + `</div>`;
+  return open + `<div class="sbs-name">${one ? sbMark(s.top[0][0], q) : `${fmtInt(s.top.length)} suppliers matched`}</div>` + amount +
+    `<div class="sbs-bar"><i style="width:${share}%"></i></div>` +
+    `<div class="sbs-full">${fmtInt(n)} of ${fmtInt(all.length)} bills · ${share > 0 && share < 0.1 ? "<0.1" : share.toFixed(1)}% of the sheet total</div>` +
+    `<div class="sbs-grid">${cells}</div>` + chips + elsewhere + `</section>`;
+}
+
 function renderSheetsView(){
   const stats = $("sbStats"), list = $("sbList");
   const msg = t => `<div class="card"><div class="empty">${t}</div></div>`;
@@ -904,26 +973,15 @@ function renderSheetsView(){
  
   const all = BY_SHEET[sbSheet];
   const q = sbQuery.trim().toLowerCase();
-  let rows = q ? all.filter(b => b.s.toLowerCase().includes(q) || b.i.toLowerCase().includes(q)) : all.slice();
+  let rows = q ? all.filter(b => sbMatch(b, q)) : all.slice();
   rows = sbSorted(rows);
- 
-  let total = 0, biggest = 0;
-  const sups = new Set();
-  for(const b of rows){ total += b.a; if(b.a > biggest) biggest = b.a; sups.add(b.s); }
-  const stat = (cls, label, text, sub, title, ic) =>
-    `<div class="sv-stat ${cls}" style="--accent:${SB_COL[ic]}"><div class="k"><span>${label}</span><i class="sb-ic">${SB_IC[ic]}</i></div><div class="v num" title="${esc(title || "")}">${esc(text)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div>`;
-  stats.innerHTML = `<div class="sv-stats">` +
-    stat("main", q ? "Total (filtered)" : "Total", fmtCompact(total), `${SB_TITLE(sbSheet)} · ${fmtMoney(total)}`, fmtMoney(total), "wal") +
-    stat("", "Bills", fmtInt(rows.length), q ? "matching bills" : "bills in this sheet", "", "bill") +
-    stat("", "Suppliers", fmtInt(sups.size), "unique suppliers", "", "sup") +
-    stat("", "Largest", fmtCompact(biggest), "single biggest bill", fmtMoney(biggest), "top") +
-    `</div>`;
- 
-  if(!all.length){ list.innerHTML = msg(`No bills in ${esc(SB_TITLE(sbSheet))} yet.`); return; }
-  if(!rows.length){ list.innerHTML = msg(`No bills match “${esc(sbQuery.trim())}” in ${esc(SB_TITLE(sbSheet))}.`); return; }
- 
-  const row = b => `<div class="sb-row"><div class="sb-sup">${esc(b.s)}</div>` +
-    `<div class="sb-meta"><span class="sb-inv${b.i ? "" : " none"}">${b.i ? esc(b.i) : "No invoice no."}</span>` +
+  stats.innerHTML = sbSummary(rows, all, q);
+
+  if(!all.length && !q){ list.innerHTML = msg(`No bills in ${esc(SB_TITLE(sbSheet))} yet.`); return; }
+  if(!rows.length){ list.innerHTML = ""; return; }   // the summary card already says nothing was found
+
+  const row = b => `<div class="sb-row"><div class="sb-sup">${sbMark(b.s, q)}</div>` +
+    `<div class="sb-meta"><span class="sb-inv${b.i ? "" : " none"}">${b.i ? sbMark(b.i, q) : "No invoice no."}</span>` +
     `<span class="sb-date">${b.t === null ? "No date" : fmtDay(b.t)}</span>` +
     `<span class="sb-rown">${typeof b.r === "number" ? "Row " + (b.r + 1) : ""}</span></div>` +
     `<div class="sb-amt num">${fmtMoney(b.a)}</div></div>`;
@@ -943,6 +1001,13 @@ $("sbTabs").addEventListener("click", e => {
 });
 $("sbSort").addEventListener("change", e => { sbSort = e.target.value; renderSheetsView(); });
 $("sbSearch").addEventListener("input", e => { sbQuery = e.target.value; renderSheetsView(); });
+// summary card buttons: search a supplier, jump to another sheet with matches, or clear
+$("sbStats").addEventListener("click", e => {
+  const t = e.target.closest("[data-q],[data-sheet],[data-clear]"); if(!t) return;
+  if(t.dataset.sheet !== undefined) sbSheet = +t.dataset.sheet;
+  else { sbQuery = t.dataset.q || ""; $("sbSearch").value = sbQuery; }
+  renderSheetsView();
+});
 // Dashboard "This Month" card -> Sheets & Bills, on this month's sheet (search cleared, so every bill shows)
 function openThisMonthBills(){
   sbSheet = sbCurrentSheet();

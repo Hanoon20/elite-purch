@@ -663,8 +663,7 @@
   .sb-tab[aria-selected="true"] small{color:var(--brand);}
   .sb-tab.empty{opacity:.5;}
   .sb-tab:focus-visible,.sb-search:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
-  #sbStats .sv-stats{margin-top:18px;}
-  .sb-controls{margin-bottom:16px;}
+  .sb-controls{margin:14px 0 16px;}
   .sb-ctl-grid{display:grid;gap:12px;}
   .sb-search{
     background:var(--panel-alt);border:1px solid var(--border-strong);color:var(--text);
@@ -1366,23 +1365,32 @@
   }
   :root[data-theme="light"] .tg{color:var(--text-2);} :root[data-theme="light"] .hero-spark u{background:linear-gradient(180deg,rgba(201,151,28,.5),rgba(201,151,28,.18));} :root[data-theme="light"] #dashView .bar{background:linear-gradient(180deg,#A3ACA8,#7D8783);}
 
-  /* Sheets & Bills KPI */
-  #sbStats .sv-stats{gap:12px;}
-  #sbStats .sv-stat{position:relative;overflow:hidden;container-type:inline-size;border-radius:20px;padding:14px 14px 14px 18px;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 62%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),var(--panel);box-shadow:0 8px 18px -14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);}
-  #sbStats .sv-stat::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--accent);}
-  #sbStats .sv-stat.main{border-color:rgba(226,180,58,.3);}
-  #sbStats .sv-stat .k{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);}
-  #sbStats .sv-stat .k span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .sb-ic{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;font-style:normal;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 28%,transparent),color-mix(in srgb,var(--accent) 10%,transparent));border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);color:var(--accent);} .sb-ic svg{width:14px;height:14px;}
-  #sbStats .sv-stat .v{color:var(--accent);margin-top:8px;font-size:clamp(15px,9cqi,22px);font-weight:700;}
-  #sbStats .sv-stat.main .v{font-size:clamp(24px,8vw,34px);white-space:nowrap;font-size:clamp(22px,11cqi,36px);}
-  #sbStats .sv-stat .s{margin-top:6px;}
-  @media(max-width:679px){#sbStats .sv-stat:not(.main) .sb-ic,#sbStats .sv-stat:not(.main) .s{display:none;}}
-  @media(min-width:680px){
-    #sbStats .sv-stat{padding:18px 18px 16px 22px;} #sbStats .sv-stat.main{background:radial-gradient(130% 150% at 0% 0%,rgba(226,180,58,.2),transparent 62%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),var(--panel);}
-    #sbStats .sv-stat.main .s{display:inline-block;padding:3px 11px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--text-2);background:rgba(226,180,58,.14);border:1px solid rgba(226,180,58,.34);}
-    #sbStats .sv-stat .v{font-size:clamp(18px,10cqi,26px);}
-  }
+  /* Sheets & Bills summary card (whole sheet, or the search result) */
+  .sbs{margin-bottom:16px;padding:18px 18px 16px;border-radius:22px;border-color:rgba(226,180,58,.3);background:radial-gradient(120% 140% at 0% 0%,rgba(226,180,58,.16),transparent 62%),var(--panel);}
+  .sbs.search{border-color:var(--brand);}
+  .sbs-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .sbs-eyebrow{min-width:0;overflow-wrap:anywhere;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);}
+  .sbs-clear{flex:0 0 auto;min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--border-strong);background:transparent;color:var(--text);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+  .sbs-name{margin-top:10px;font-size:17px;font-weight:700;color:var(--strong);overflow-wrap:anywhere;}
+  .sbs-total{margin-top:6px;font-size:clamp(28px,9vw,38px);font-weight:700;line-height:1.15;color:var(--brand);}
+  .sbs-full{margin-top:4px;font-size:12.5px;color:var(--text-2);}
+  .sbs-bar{height:7px;margin-top:14px;border-radius:7px;overflow:hidden;background:rgba(174,182,178,.22);}
+  .sbs-bar i{display:block;height:100%;min-width:4px;border-radius:7px;background:var(--brand);}
+  .sbs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;padding-top:12px;border-top:1px solid var(--border);}
+  .sbs-cell{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0 8px;text-align:left;background:none;border:0;border-left:1px solid var(--border);color:inherit;font-family:inherit;}
+  .sbs-cell:first-child{border-left:0;padding-left:0;}
+  .sbs-cell span{font-size:11px;font-weight:600;color:var(--muted);}
+  .sbs-cell b{font-size:clamp(13px,4vw,18px);color:var(--strong);overflow-wrap:anywhere;}
+  .sbs-cell small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  button.sbs-cell{cursor:pointer;} button.sbs-cell small{color:var(--brand);}
+  .sbs-label{margin-top:14px;font-size:11px;font-weight:700;color:var(--muted);}
+  .sbs-chips{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:8px;}
+  .sbs-chip{min-height:34px;max-width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:rgba(174,182,178,.12);color:var(--text);font-family:inherit;font-size:12px;text-align:left;overflow-wrap:anywhere;cursor:pointer;}
+  .sbs-chip b{margin-left:7px;color:var(--brand);}
+  .sbs-clear:focus-visible,.sbs-chip:focus-visible,button.sbs-cell:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+  .sb-mark{background:rgba(226,180,58,.34);color:inherit;border-radius:3px;}
+  .sb-tab.hit{border-color:var(--brand);}
+  @media(min-width:680px){.sbs{padding:22px 24px 20px;} .sbs-cell{padding:0 18px;}}
 
   /* Sheets search card (mobile): search + compact sort button */
   @media(max-width:679px){
@@ -1729,7 +1737,6 @@
 <main id="sheetsView" hidden>
   <div class="sec-head"><div><div class="sec-title">Sheets &amp; Bills</div><div class="sec-sub">Pick a sheet to see every bill in it</div></div></div>
   <div class="sb-tabs-wrap"><div class="sb-tabs" id="sbTabs" role="tablist" aria-label="Sheets"></div></div>
-  <div id="sbStats"></div>
   <section class="card sb-controls" aria-label="Sort and search">
     <div class="sb-ctl-grid">
       <div class="field"><label class="field-label" for="sbSearch">Search</label><input type="search" id="sbSearch" class="sb-search" placeholder="Supplier or invoice no." autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
@@ -1747,6 +1754,7 @@
     </div>
     <div class="sb-hint" id="sbHint"></div>
   </section>
+  <div id="sbStats"></div>
   <div id="sbList" aria-live="polite"></div>
 </main>
 
