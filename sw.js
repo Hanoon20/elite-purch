@@ -2,7 +2,7 @@
 // Only this site's own files are cached. Google sign-in, Sheets data and fonts are
 // never touched here, so ledger data always comes live from Google and is never
 // stored by the service worker.
-const CACHE = "elite-ledger-v72";
+const CACHE = "elite-ledger-v73";
 const SHELL = ["./", "./index.html", "./app.js", "./theme.js", "./manifest.webmanifest",
   "./bg-purchase.svg", "./bg-purchase-m.svg", "./bg-cheque.svg", "./bg-cheque-m.svg",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
