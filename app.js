@@ -431,7 +431,6 @@ function render(){
   $("k-monthavg").textContent = monthN ? fmtCompact(month / monthN).replace("Rs. ", "Rs.") : "—";
   $("k-lastavg").textContent = lastN ? fmtCompact(last / lastN).replace("Rs. ", "Rs.") : "—";
   // month names on the This Month / Last Month calendar badges
-  const m = new Date().getMonth();
   [["k-monthname", m], ["k-lastname", (m + 11) % 12]].forEach(([id, k]) => { if($(id)) $(id).textContent = MONTH_SHEETS[k].slice(0, 3); });
   const sp = $("heroSpark");
   if(sp){
