@@ -982,18 +982,27 @@ function renderSheetsView(){
   if(!all.length && !q){ list.innerHTML = msg(`No bills in ${esc(SB_TITLE(sbSheet))} yet.`); return; }
   if(!rows.length){ list.innerHTML = ""; return; }   // the summary card already says nothing was found
 
-  const row = b => `<div class="sb-row"><div class="sb-sup">${sbMark(b.s, q)}</div>` +
+  sbShown = rows;   // what the delete buttons point at
+  const row = (b, n) => `<div class="sb-row"><div class="sb-sup">${sbMark(b.s, q)}</div>` +
     `<div class="sb-meta"><span class="sb-inv${b.i ? "" : " none"}">${b.i ? sbMark(b.i, q) : "No invoice no."}</span>` +
     `<span class="sb-date">${b.t === null ? "No date" : fmtDay(b.t)}</span>` +
     `<span class="sb-rown">${typeof b.r === "number" ? "Row " + (b.r + 1) : ""}</span></div>` +
-    `<div class="sb-amt num">${fmtMoney(b.a)}</div></div>`;
+    `<div class="sb-amt num">${fmtMoney(b.a)}</div>` +
+    `<button type="button" class="sb-del" data-del="${n}" title="Delete bill" aria-label="Delete bill: ${esc(b.s + (b.i ? ", " + b.i : ""))}">${SB_DEL_ICON}</button></div>`;
  
   list.innerHTML = `<section class="card" aria-label="Bills in ${esc(SB_TITLE(sbSheet))}">` +
     `<div class="sv-head"><div class="sv-name">${esc(SB_TITLE(sbSheet))}</div>` +
     `<div class="sb-count">${q ? `Showing ${fmtInt(rows.length)} of ${fmtInt(all.length)} bills` : `${fmtInt(rows.length)} bill${rows.length === 1 ? "" : "s"}`}</div></div>` +
-    `<div class="sb-colhead" aria-hidden="true"><span>Supplier</span><span>Invoice</span><span>Date</span><span>Row</span><span class="r">Amount</span></div>` +
+    `<div class="sb-colhead" aria-hidden="true"><span>Supplier</span><span>Invoice</span><span>Date</span><span>Row</span><span class="r">Amount</span><span></span></div>` +
     rows.map(row).join("") + `</section>`;
 }
+let sbShown = [];
+const SB_DEL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
+$("sbList").addEventListener("click", e => {
+  const t = e.target.closest(".sb-del"); if(!t) return;
+  const b = sbShown[+t.dataset.del];
+  if(b) openDeleteBill(b);
+});
  
 $("sbTabs").addEventListener("click", e => {
   const t = e.target.closest(".sb-tab"); if(!t) return;
@@ -2248,7 +2257,7 @@ async function submitBill(e){
     const res = await saveBill(f, force);
     ok = true;
     // Show it on the dashboard immediately — no full reload needed
-    BILLS.push({ s: f.supplier, i: f.invoice, a: f.amount, t: f.d.getTime(), k: f.sale ? SALE_K : 1 + f.d.getMonth(), r: -1 });
+    BILLS.push({ s: f.supplier, i: f.invoice, a: f.amount, t: f.d.getTime(), k: f.sale ? SALE_K : 1 + f.d.getMonth(), r: res.row - 1 });
     setData(BILLS.slice());
     store.set(CACHE_KEY, JSON.stringify({ at: Date.now(), email: currentUserEmail, bills: BILLS }));
     const msg = `Saved ${fmtMoney(f.amount)} for ${f.supplier} → ${res.tab} tab, row ${res.row}`;
@@ -2353,6 +2362,117 @@ async function saveBill(f, force){
   return { tab, row: target + 1 };
 }
  
+// ---------------------------------------------------------------------------
+// Delete bill (Sheets page): confirm first, then remove that bill's row from its tab
+// ---------------------------------------------------------------------------
+const delDialog = $("delDialog");
+let delTarget = null, deleting = false;
+
+function openDeleteBill(b){
+  if(!accessToken) return;
+  if(hasWriteScope()){ showDeleteDialog(b); return; }
+  requestWriteAccess().then(() => showDeleteDialog(b)).catch(code => {
+    toast(code === "popup_closed" ? "Permission window closed — no changes made."
+        : code === "scope_denied" || code === "access_denied" ? "Deleting bills needs permission to edit the Sheet. Tick the Google Sheets box when asked."
+        : code === "popup_failed_to_open" ? "Your browser blocked Google's permission window. Allow pop-ups and try again."
+        : "Couldn't get permission to edit the Sheet. Please try again.", "error");
+  });
+}
+
+function showDeleteDialog(b){
+  if(delDialog.open) return;
+  delTarget = b;
+  $("delWhere").textContent = SB_TITLE(b.k) + (b.r >= 0 ? ` · Row ${b.r + 1}` : "");
+  $("delSupplier").textContent = b.s;
+  $("delAmount").textContent = fmtMoney(b.a);
+  $("delMeta").textContent = (b.i ? "Invoice " + b.i : "No invoice no.") + " · " + (b.t === null ? "No date" : fmtDay(b.t));
+  $("delErr").textContent = "";
+  setDeleting(false);
+  delDialog.showModal();
+  $("delCancel").focus();   // the safe choice is the default, so a stray Enter deletes nothing
+}
+
+function setDeleting(on){
+  deleting = on;
+  ["delConfirm", "delCancel", "delClose"].forEach(id => { $(id).disabled = on; });
+  $("delConfirm").classList.toggle("loading", on);
+  $("delLabel").textContent = on ? "Deleting…" : "Delete";
+}
+
+const sameBill = (x, b) => x.k === b.k && x.s === b.s && x.i === b.i && x.a === b.a && x.t === b.t;
+
+// The tab is re-read right before deleting: rows move when other people edit the Sheet,
+// so the bill is found again and nothing is deleted unless the match is certain.
+async function deleteBillRow(b){
+  const tab = SHEETS[b.k];
+  const [vals, meta] = await Promise.all([
+    apiGet(`${API}/values/${rangeFor(tab)}?${API_OPTS}&fields=values`),
+    apiGet(`${API}?fields=${encodeURIComponent("sheets.properties(sheetId,title)")}`)
+  ]);
+  const fresh = [];
+  parseRows(vals.values || [], b.k, fresh);
+  const matches = fresh.filter(x => sameBill(x, b));
+  if(!matches.length) throw new UserError("This bill was changed or already deleted in the Sheet. Press Refresh and check. Nothing was deleted.");
+  let hit = matches.find(x => x.r === b.r);
+  if(matches.length === 1) hit = matches[0];
+  else if(matches.length !== BILLS.filter(x => sameBill(x, b)).length) hit = null;
+  if(!hit) throw new UserError("There is more than one identical bill and the rows have moved. Press Refresh, then delete it again. Nothing was deleted.");
+  const sheet = (meta.sheets || []).find(s => s.properties.title === tab);
+  if(!sheet) throw new UserError(`There's no "${tab}" tab in the Sheet. Nothing was deleted.`);
+  try{
+    await api(`${API}:batchUpdate?fields=spreadsheetId`, { requests: [{ deleteDimension: {
+      range: { sheetId: sheet.properties.sheetId, dimension: "ROWS", startIndex: hit.r, endIndex: hit.r + 1 }
+    }}]});
+  }catch(e){
+    e.stage = "write";
+    throw e;
+  }
+  return hit.r;
+}
+
+function deleteErrorMessage(err){
+  if(err instanceof UserError) return err.message;
+  if(err.status === 403){
+    if(/scope/i.test(err.detail)){ grantedScopes = ""; return "Edit permission is missing. Close this, press delete again and allow Google Sheets access."; }
+    return `${currentUserEmail || "This account"} can view the Sheet but not edit it. Ask the owner to give you Editor access, then try again.`;
+  }
+  if(err.status === 429) return "Google is rate-limiting requests. Wait a few seconds and try again.";
+  if(err.stage === "write" && !err.status) return "The connection dropped while deleting — the bill may or may not be gone. Press Refresh and check before trying again.";
+  if(!err.status) return "Couldn't reach Google. Check your internet connection and try again — nothing was deleted.";
+  return `Google Sheets returned an error (${err.status})${err.detail ? ": " + err.detail : ""}. Nothing was deleted.`;
+}
+
+async function confirmDeleteBill(){
+  const b = delTarget;
+  if(deleting || !b) return;
+  $("delErr").textContent = "";
+  setDeleting(true);
+  try{
+    const row = await deleteBillRow(b);
+    // Take it off the screen now; the bills below it moved up one row
+    let at = BILLS.findIndex(x => sameBill(x, b) && x.r === row);
+    if(at < 0) at = BILLS.findIndex(x => sameBill(x, b));
+    const next = BILLS.filter((x, n) => n !== at);
+    next.forEach(x => { if(x.k === b.k && x.r > row) x.r--; });
+    delTarget = null;
+    delDialog.close();
+    setData(next);
+    store.set(CACHE_KEY, JSON.stringify({ at: Date.now(), email: currentUserEmail, bills: next }));
+    toast(`Deleted ${fmtMoney(b.a)} for ${b.s}`, "success");
+    loadAll();
+  }catch(err){
+    if(err.status === 401){ lock("Your session expired. Please sign in again."); return; }
+    $("delErr").textContent = deleteErrorMessage(err);
+  }finally{
+    setDeleting(false);
+  }
+}
+
+$("delConfirm").addEventListener("click", confirmDeleteBill);
+["delCancel", "delClose"].forEach(id => $(id).addEventListener("click", () => { if(!deleting) delDialog.close(); }));
+delDialog.addEventListener("cancel", e => { if(deleting) e.preventDefault(); });                 // Esc
+delDialog.addEventListener("click", e => { if(e.target === delDialog && !deleting) delDialog.close(); }); // backdrop
+
 let toastTimer = 0;
 function toast(msg, type){
   const t = $("toast");

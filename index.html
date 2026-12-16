@@ -676,14 +676,28 @@
   .sb-hint:empty{display:none;}
   .sb-count{font-size:12px;color:var(--muted);}
   .sb-colhead{display:none;}
-  .sb-row{display:grid;grid-template-columns:1fr auto;gap:3px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--border);}
+  .sb-row{display:grid;grid-template-columns:1fr auto 32px;gap:3px 10px;align-items:center;padding:12px 0;border-top:1px solid var(--border);}
+  .sb-del{grid-column:3;grid-row:1 / span 2;width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:color .15s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent;}
+  .sb-del svg{width:15px;height:15px;}
+  .sb-del:hover,.sb-del:focus-visible{color:var(--rose);border-color:var(--rose);background:rgba(242,112,122,.10);outline:none;}
+  .del-modal .modal-icon{background:rgba(242,112,122,.16);color:var(--rose);box-shadow:none;}
+  .del-bill{display:grid;gap:5px;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--panel);}
+  .del-bill b{font-size:14.5px;overflow-wrap:anywhere;}
+  .del-bill span{font-size:20px;font-weight:700;color:var(--strong);}
+  .del-bill small{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;}
+  .del-note{margin:0;font-size:12.5px;line-height:1.5;color:var(--text-2);}
+  .del-modal .modal-foot{justify-content:flex-end;}
+  .btn-danger,.btn-danger:hover{background:#C62F3B;border-color:transparent;color:#fff;}
+  .btn-danger:hover{background:#A9222D;}
+  .btn-danger .spinner{border-color:rgba(255,255,255,.35);border-top-color:#fff;}
   .sb-sup{grid-column:1;font-size:13.5px;font-weight:600;overflow-wrap:anywhere;min-width:0;}
   .sb-amt{grid-column:2;grid-row:1 / span 2;text-align:right;font-size:13.5px;white-space:nowrap;}
   .sb-meta{grid-column:1;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);}
   .sb-inv.none{opacity:.7;}
   @media(min-width:680px){
     .sb-ctl-grid{grid-template-columns:1.4fr 1fr;}
-    .sb-colhead,.sb-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 120px 80px 150px;gap:12px;align-items:center;}
+    .sb-colhead,.sb-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) 120px 70px 140px 32px;gap:12px;align-items:center;}
+    .sb-del{grid-column:auto;grid-row:auto;}
     .sb-colhead{font-size:11.5px;font-weight:600;color:var(--muted);padding:2px 0 10px;}
     .sb-colhead .r{text-align:right;}
     .sb-meta{display:contents;}
@@ -1871,6 +1885,30 @@
       </div>
     </div>
   </form>
+</dialog>
+
+<dialog id="delDialog" class="modal del-modal" aria-labelledby="delTitle">
+  <div class="modal-head">
+    <div class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></div>
+    <div class="modal-titles">
+      <h2 class="modal-title" id="delTitle">Delete this bill?</h2>
+      <p class="modal-sub" id="delWhere"></p>
+    </div>
+    <button type="button" class="icon-btn" id="delClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <div class="del-bill"><b id="delSupplier"></b><span class="num" id="delAmount"></span><small id="delMeta"></small></div>
+    <p class="del-note">The whole row will be removed from the Google Sheet, including its Paid status and Notes.</p>
+    <div class="form-err" id="delErr" role="alert"></div>
+  </div>
+  <div class="modal-foot">
+    <div class="foot-btns">
+      <button type="button" class="btn btn-ghost" id="delCancel">Cancel</button>
+      <button type="button" class="btn btn-danger" id="delConfirm"><span class="spinner" aria-hidden="true"></span><span id="delLabel">Delete</span></button>
+    </div>
+  </div>
 </dialog>
 
 <div class="install-banner" id="installBanner" hidden>
