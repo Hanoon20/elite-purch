@@ -687,6 +687,11 @@
   .del-bill small{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;}
   .del-note{margin:0;font-size:12.5px;line-height:1.5;color:var(--text-2);}
   .del-modal .modal-foot{justify-content:flex-end;}
+  .btn-edit,.btn-edit:hover{color:var(--brand);border-color:var(--brand);background:rgba(226,180,58,.10);}
+  .btn-edit:hover{background:rgba(226,180,58,.20);}
+  @media(min-width:680px){.del-modal .foot-btns{width:100%;}.del-modal .btn-edit{margin-right:auto;}}
+  .modal.editing .sale-check,.modal.editing .modal-foot > .check{display:none;}
+  .modal.editing .modal-foot{justify-content:flex-end;}
   .btn-danger,.btn-danger:hover{background:#C62F3B;border-color:transparent;color:#fff;}
   .btn-danger:hover{background:#A9222D;}
   .btn-danger .spinner{border-color:rgba(255,255,255,.35);border-top-color:#fff;}
@@ -1891,7 +1896,7 @@
   <div class="modal-head">
     <div class="modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></div>
     <div class="modal-titles">
-      <h2 class="modal-title" id="delTitle">Delete this bill?</h2>
+      <h2 class="modal-title" id="delTitle">Edit or delete this bill</h2>
       <p class="modal-sub" id="delWhere"></p>
     </div>
     <button type="button" class="icon-btn" id="delClose" aria-label="Close">
@@ -1900,12 +1905,13 @@
   </div>
   <div class="modal-body">
     <div class="del-bill"><b id="delSupplier"></b><span class="num" id="delAmount"></span><small id="delMeta"></small></div>
-    <p class="del-note">The whole row will be removed from the Google Sheet, including its Paid status and Notes.</p>
+    <p class="del-note">Delete removes the whole row from the Google Sheet, including its Paid status and Notes.</p>
     <div class="form-err" id="delErr" role="alert"></div>
   </div>
   <div class="modal-foot">
     <div class="foot-btns">
       <button type="button" class="btn btn-ghost" id="delCancel">Cancel</button>
+      <button type="button" class="btn btn-edit" id="delEdit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Edit</button>
       <button type="button" class="btn btn-danger" id="delConfirm"><span class="spinner" aria-hidden="true"></span><span id="delLabel">Delete</span></button>
     </div>
   </div>

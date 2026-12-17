@@ -988,7 +988,7 @@ function renderSheetsView(){
     `<span class="sb-date">${b.t === null ? "No date" : fmtDay(b.t)}</span>` +
     `<span class="sb-rown">${typeof b.r === "number" ? "Row " + (b.r + 1) : ""}</span></div>` +
     `<div class="sb-amt num">${fmtMoney(b.a)}</div>` +
-    `<button type="button" class="sb-del" data-del="${n}" title="Delete bill" aria-label="Delete bill: ${esc(b.s + (b.i ? ", " + b.i : ""))}">${SB_DEL_ICON}</button></div>`;
+    `<button type="button" class="sb-del" data-del="${n}" title="Edit or delete" aria-label="Edit or delete bill: ${esc(b.s + (b.i ? ", " + b.i : ""))}">${SB_DEL_ICON}</button></div>`;
  
   list.innerHTML = `<section class="card" aria-label="Bills in ${esc(SB_TITLE(sbSheet))}">` +
     `<div class="sv-head"><div class="sv-name">${esc(SB_TITLE(sbSheet))}</div>` +
@@ -2096,6 +2096,9 @@ const billCombo = createCombo($("billSupplierCombo"), {
   onChange: () => { setFieldErr("Supplier", ""); onBillEdit(); if(billCombo.value) $("billAmount").focus(); }
 });
 let billSaving = false, dupConfirmedKey = "";
+let editTarget = null, editInit = null;   // set while the form is editing an existing bill
+const saveLabel = () => editTarget ? "Save changes" : "Save bill";
+const editValues = () => ({ Supplier: billCombo.value, Invoice: $("billInvoice").value.trim(), Amount: $("billAmount").value.trim(), Date: $("billDate").value });
  
 const dupKey = (supplier, invoice) => supplier.trim().toLowerCase() + "\u0001" + String(invoice).trim().toLowerCase();
  
@@ -2134,7 +2137,9 @@ function readBillForm(){
 function onBillEdit(){
   const ms = parseLocalMs($("billDate").value);
   const d = ms === null || isNaN(ms) ? null : new Date(ms);
-  $("billDest").innerHTML = $("billSale").checked
+  $("billDest").innerHTML = editTarget
+    ? `<b>${esc(SB_TITLE(editTarget.k))}</b>${editTarget.r >= 0 ? " · Row " + (editTarget.r + 1) : ""}`
+    : $("billSale").checked
     ? `Saves to the <b>${SALE_TAB}</b> tab · columns A–D`
     : d && d.getFullYear() === LEDGER_YEAR
     ? `Saves to the <b>${MONTH_SHEETS[d.getMonth()]}</b> tab · columns A–D`
@@ -2151,7 +2156,7 @@ function onBillEdit(){
   if(dupConfirmedKey && dupConfirmedKey !== dupKey(billCombo.value, $("billInvoice").value)){
     dupConfirmedKey = "";
     $("dupWarn").hidden = true;
-    $("billSaveLabel").textContent = "Save bill";
+    $("billSaveLabel").textContent = saveLabel();
   }
   $("formErr").textContent = "";
 }
@@ -2181,7 +2186,9 @@ function resetBillForm(keepContext){
   onBillEdit();
 }
  
-function isBillDirty(){ return !!(billCombo.value || $("billInvoice").value.trim() || $("billAmount").value.trim()); }
+function isBillDirty(){
+  if(editTarget) return JSON.stringify(editValues()) !== JSON.stringify(editInit);
+  return !!(billCombo.value || $("billInvoice").value.trim() || $("billAmount").value.trim()); }
  
 function openBillForm(){
   if(!accessToken) return;
@@ -2196,6 +2203,7 @@ function openBillForm(){
  
 function showBillForm(){
   if(billDialog.open) return;
+  leaveEditMode();
   resetBillForm(false);
   billDialog.showModal();
   // Desktop: jump straight into the supplier search. Touch: don't pop the keyboard uninvited.
@@ -2235,6 +2243,7 @@ function setSaving(on){
 async function submitBill(e){
   e.preventDefault();
   if(billSaving) return;
+  if(editTarget) return submitEdit();
   const f = readBillForm();
   ["Supplier", "Amount", "Invoice", "Date"].forEach(k => setFieldErr(k, f.errs[k] || ""));
   $("formErr").textContent = "";
@@ -2275,7 +2284,7 @@ async function submitBill(e){
     $("formErr").textContent = billErrorMessage(err);
   }finally{
     setSaving(false);
-    $("billSaveLabel").textContent = dupConfirmedKey && !ok ? "Save anyway" : "Save bill";
+    $("billSaveLabel").textContent = dupConfirmedKey && !ok ? "Save anyway" : saveLabel();
   }
 }
  
@@ -2394,16 +2403,16 @@ function showDeleteDialog(b){
 
 function setDeleting(on){
   deleting = on;
-  ["delConfirm", "delCancel", "delClose"].forEach(id => { $(id).disabled = on; });
+  ["delConfirm", "delEdit", "delCancel", "delClose"].forEach(id => { $(id).disabled = on; });
   $("delConfirm").classList.toggle("loading", on);
   $("delLabel").textContent = on ? "Deleting…" : "Delete";
 }
 
 const sameBill = (x, b) => x.k === b.k && x.s === b.s && x.i === b.i && x.a === b.a && x.t === b.t;
 
-// The tab is re-read right before deleting: rows move when other people edit the Sheet,
-// so the bill is found again and nothing is deleted unless the match is certain.
-async function deleteBillRow(b){
+// The tab is re-read right before deleting or editing: rows move when other people edit the
+// Sheet, so the bill is found again and nothing is written unless the match is certain.
+async function findBillRow(b, done){
   const tab = SHEETS[b.k];
   const [vals, meta] = await Promise.all([
     apiGet(`${API}/values/${rangeFor(tab)}?${API_OPTS}&fields=values`),
@@ -2412,35 +2421,141 @@ async function deleteBillRow(b){
   const fresh = [];
   parseRows(vals.values || [], b.k, fresh);
   const matches = fresh.filter(x => sameBill(x, b));
-  if(!matches.length) throw new UserError("This bill was changed or already deleted in the Sheet. Press Refresh and check. Nothing was deleted.");
+  if(!matches.length) throw new UserError(`This bill was changed or already deleted in the Sheet. Press Refresh and check. Nothing was ${done}.`);
   let hit = matches.find(x => x.r === b.r);
   if(matches.length === 1) hit = matches[0];
   else if(matches.length !== BILLS.filter(x => sameBill(x, b)).length) hit = null;
-  if(!hit) throw new UserError("There is more than one identical bill and the rows have moved. Press Refresh, then delete it again. Nothing was deleted.");
+  if(!hit) throw new UserError(`There is more than one identical bill and the rows have moved. Press Refresh, then try again. Nothing was ${done}.`);
   const sheet = (meta.sheets || []).find(s => s.properties.title === tab);
-  if(!sheet) throw new UserError(`There's no "${tab}" tab in the Sheet. Nothing was deleted.`);
+  if(!sheet) throw new UserError(`There's no "${tab}" tab in the Sheet. Nothing was ${done}.`);
+  return { row: hit.r, sheetId: sheet.properties.sheetId };
+}
+
+async function writeRequests(requests){
   try{
-    await api(`${API}:batchUpdate?fields=spreadsheetId`, { requests: [{ deleteDimension: {
-      range: { sheetId: sheet.properties.sheetId, dimension: "ROWS", startIndex: hit.r, endIndex: hit.r + 1 }
-    }}]});
+    await api(`${API}:batchUpdate?fields=spreadsheetId`, { requests });
   }catch(e){
     e.stage = "write";
     throw e;
   }
-  return hit.r;
 }
 
-function deleteErrorMessage(err){
+async function deleteBillRow(b){
+  const { row, sheetId } = await findBillRow(b, "deleted");
+  await writeRequests([{ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: row, endIndex: row + 1 } } }]);
+  return row;
+}
+
+function deleteErrorMessage(err, edit){
+  const done = edit ? "changed" : "deleted";
   if(err instanceof UserError) return err.message;
   if(err.status === 403){
-    if(/scope/i.test(err.detail)){ grantedScopes = ""; return "Edit permission is missing. Close this, press delete again and allow Google Sheets access."; }
+    if(/scope/i.test(err.detail)){ grantedScopes = ""; return "Edit permission is missing. Close this, open the bill again and allow Google Sheets access."; }
     return `${currentUserEmail || "This account"} can view the Sheet but not edit it. Ask the owner to give you Editor access, then try again.`;
   }
   if(err.status === 429) return "Google is rate-limiting requests. Wait a few seconds and try again.";
-  if(err.stage === "write" && !err.status) return "The connection dropped while deleting — the bill may or may not be gone. Press Refresh and check before trying again.";
-  if(!err.status) return "Couldn't reach Google. Check your internet connection and try again — nothing was deleted.";
-  return `Google Sheets returned an error (${err.status})${err.detail ? ": " + err.detail : ""}. Nothing was deleted.`;
+  if(err.stage === "write" && !err.status) return `The connection dropped — the bill may or may not have been ${done}. Press Refresh and check before trying again.`;
+  if(!err.status) return `Couldn't reach Google. Check your internet connection and try again — nothing was ${done}.`;
+  return `Google Sheets returned an error (${err.status})${err.detail ? ": " + err.detail : ""}. Nothing was ${done}.`;
 }
+
+// ---------------------------------------------------------------------------
+// Edit bill: opened from the popup above, uses the Add bill form. Only the cells
+// the person changed (columns A–D) are written, in the bill's own row.
+// ---------------------------------------------------------------------------
+function leaveEditMode(){
+  editTarget = null; editInit = null;
+  billDialog.classList.remove("editing");
+  $("billTitle").textContent = "Add new bill";
+}
+
+function openEditBill(){
+  const b = delTarget;
+  if(deleting || !b || billDialog.open) return;
+  delDialog.close();
+  leaveEditMode();
+  resetBillForm(false);
+  editTarget = b;
+  billDialog.classList.add("editing");
+  $("billTitle").textContent = "Edit bill";
+  billCombo.set(b.s === "(Unnamed)" ? "" : b.s, true);
+  $("billInvoice").value = b.i;
+  $("billAmount").value = b.a ? String(b.a) : "";
+  $("billDate").value = b.t === null ? "" : toLocalISODate(new Date(b.t));
+  editInit = editValues();
+  $("billSaveLabel").textContent = saveLabel();
+  onBillEdit();
+  billDialog.showModal();
+}
+
+// A bill stays in its tab, so a changed date has to belong to that tab
+function editDateError(b, d){
+  if(b.k === 0) return d.getFullYear() === 2025 ? "" : "This bill is in the 2025 tab — pick a 2025 date";
+  if(b.k === SALE_K) return d.getFullYear() === LEDGER_YEAR ? "" : `Pick a ${LEDGER_YEAR} date`;
+  if(d.getFullYear() === LEDGER_YEAR && d.getMonth() === b.k - 1) return "";
+  return `This bill is in the ${MONTH_SHEETS[b.k - 1]} tab — pick a ${MONTH_LONG[b.k - 1]} ${LEDGER_YEAR} date. To move it to another month, delete it and add it again.`;
+}
+
+async function submitEdit(){
+  const b = editTarget, f = readBillForm(), now = editValues();
+  const keys = ["Supplier", "Amount", "Invoice", "Date"], ch = {};
+  keys.forEach(k => { ch[k] = now[k] !== editInit[k]; if(!ch[k]) delete f.errs[k]; });
+  if(ch.Date && f.d){
+    const m = editDateError(b, f.d);
+    if(m) f.errs.Date = m; else delete f.errs.Date;
+  }
+  keys.forEach(k => setFieldErr(k, f.errs[k] || ""));
+  $("formErr").textContent = "";
+  const firstErr = keys.find(k => f.errs[k]);
+  if(firstErr){
+    if(firstErr === "Supplier") billCombo.focus(); else $("bill" + firstErr).focus();
+    return;
+  }
+  if(!keys.some(k => ch[k])){ billDialog.close(); toast("No changes to save."); return; }
+  const after = { s: ch.Supplier ? f.supplier : b.s, i: ch.Invoice ? f.invoice : b.i, a: ch.Amount ? f.amount : b.a, t: ch.Date ? f.d.getTime() : b.t };
+  const key = dupKey(after.s, after.i);
+  if((ch.Supplier || ch.Invoice) && dupConfirmedKey !== key){
+    const dup = BILLS.find(x => !(x.k === b.k && x.r === b.r) && dupKey(x.s, x.i) === key);
+    if(dup){ showDuplicate({ supplier: after.s, invoice: after.i }, { tab: SHEETS[dup.k], amount: dup.a }); return; }
+  }
+
+  setSaving(true);
+  let ok = false;
+  try{
+    const { row, sheetId } = await findBillRow(b, "changed");
+    const cell = (col, data, fields) => ({ updateCells: { start: { sheetId, rowIndex: row, columnIndex: col }, rows: [{ values: [data] }], fields: fields || "userEnteredValue" } });
+    const requests = [];
+    if(ch.Supplier) requests.push(cell(0, { userEnteredValue: { stringValue: f.supplier } }));
+    if(ch.Invoice) requests.push(cell(1, { userEnteredValue: /^[1-9]\d{0,14}$/.test(f.invoice) ? { numberValue: Number(f.invoice) } : { stringValue: f.invoice } }));
+    if(ch.Amount) requests.push(cell(2, { userEnteredValue: { numberValue: f.amount } }));
+    if(ch.Date){
+      const v = { numberValue: Date.UTC(f.d.getFullYear(), f.d.getMonth(), f.d.getDate()) / 86400000 + 25569 };
+      requests.push(b.t === null
+        ? cell(3, { userEnteredValue: v, userEnteredFormat: { numberFormat: { type: "DATE", pattern: "dd/mm/yyyy" } } }, "userEnteredValue,userEnteredFormat.numberFormat")
+        : cell(3, { userEnteredValue: v }));
+    }
+    await writeRequests(requests);
+    ok = true;
+    let at = BILLS.findIndex(x => sameBill(x, b) && x.r === row);
+    if(at < 0) at = BILLS.findIndex(x => sameBill(x, b));
+    const next = BILLS.slice();
+    if(at >= 0) next[at] = { ...next[at], ...after };
+    billDialog.close();
+    setData(next);
+    store.set(CACHE_KEY, JSON.stringify({ at: Date.now(), email: currentUserEmail, bills: next }));
+    toast(`Updated ${fmtMoney(after.a)} for ${after.s}`, "success");
+    loadAll();
+  }catch(err){
+    if(err.status === 401){ billDialog.close(); lock("Your session expired. Please sign in again."); return; }
+    $("formErr").textContent = deleteErrorMessage(err, true);
+  }finally{
+    setSaving(false);
+    $("billSaveLabel").textContent = dupConfirmedKey && !ok ? "Save anyway" : saveLabel();
+  }
+}
+
+$("delEdit").addEventListener("click", openEditBill);
+billDialog.addEventListener("close", leaveEditMode);
 
 async function confirmDeleteBill(){
   const b = delTarget;
